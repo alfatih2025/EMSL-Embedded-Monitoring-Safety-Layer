@@ -1,0 +1,28 @@
+[
+ {
+  "shape": "workbench",
+  "theme": "furrow",
+  "axes": "light/grotesk-sans/warm",
+  "hero": "stage",
+  "nav": "edge-aligned",
+  "footer": "colophon",
+  "imagery": "none",
+  "photos": [],
+  "entry": "EMSL Phase 4 dashboard",
+  "fingerprint": "field-instrument",
+  "sections": [
+   "overview",
+   "memory",
+   "processor",
+   "diagnostics",
+   "devices",
+   "sessions",
+   "settings"
+  ],
+  "signature": "rule-led telemetry record",
+  "waived": [],
+  "prompt": "EMSL embedded monitoring dashboard",
+  "date": "2026-12-28",
+  "mode": "build"
+ }
+]
