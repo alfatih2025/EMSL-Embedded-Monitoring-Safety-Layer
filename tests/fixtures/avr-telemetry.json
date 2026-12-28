@@ -1,0 +1,1 @@
+{"protocol_version":"1.0","type":"telemetry","device_id":"uno328p","session_id":"u1234abcd","sequence":1,"uptime_ms":5000,"timestamp_ms":null,"sampling_interval_ms":5000,"metrics":{"memory":{"sram_total_bytes":2048,"free_sram_estimate_bytes":1260},"cpu":{"frequency_hz":16000000,"utilization_percent":null}},"simulated":false}

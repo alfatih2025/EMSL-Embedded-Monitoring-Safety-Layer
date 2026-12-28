@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.pio/
+node_modules/
+dist/
+build/
+*.db
+*.sqlite*
+*.log
+reports/generated/

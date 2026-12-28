@@ -1,0 +1,1 @@
+{"name":"emsl-dashboard-tests","private":true,"type":"module","scripts":{"test":"node --test"}}

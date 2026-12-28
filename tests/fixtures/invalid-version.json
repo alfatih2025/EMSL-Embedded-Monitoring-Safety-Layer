@@ -1,0 +1,1 @@
+{"protocol_version":"2.0","type":"telemetry","device_id":"x","session_id":"y","sequence":0,"uptime_ms":0,"timestamp_ms":null,"sampling_interval_ms":1000,"metrics":{"memory":{},"cpu":{}},"simulated":false}

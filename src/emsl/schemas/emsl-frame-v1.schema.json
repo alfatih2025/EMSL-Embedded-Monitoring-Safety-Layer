@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://emsl.dev/schemas/emsl-frame-v1.schema.json",
+  "title": "EMSL line-delimited JSON frame v1",
+  "oneOf": [
+    {
+      "type": "object",
+      "required": ["protocol_version", "type", "device_id", "session_id", "sequence", "uptime_ms", "sampling_interval_ms", "platform", "capabilities"],
+      "properties": {
+        "protocol_version": {"const": "1.0"}, "type": {"const": "hello"},
+        "device_id": {"type": "string", "minLength": 1, "maxLength": 48}, "session_id": {"type": "string", "minLength": 1, "maxLength": 48},
+        "sequence": {"type": "integer", "minimum": 0}, "uptime_ms": {"type": "integer", "minimum": 0}, "sampling_interval_ms": {"type": "integer", "minimum": 250, "maximum": 3600000},
+        "platform": {"$ref": "#/$defs/platform"}, "capabilities": {"$ref": "#/$defs/capabilities"}, "simulated": {"type": "boolean"}
+      }, "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "required": ["protocol_version", "type", "device_id", "session_id", "sequence", "uptime_ms", "sampling_interval_ms", "metrics"],
+      "properties": {
+        "protocol_version": {"const": "1.0"}, "type": {"const": "telemetry"},
+        "device_id": {"type": "string", "minLength": 1, "maxLength": 48}, "session_id": {"type": "string", "minLength": 1, "maxLength": 48},
+        "sequence": {"type": "integer", "minimum": 0}, "uptime_ms": {"type": "integer", "minimum": 0}, "timestamp_ms": {"type": ["integer", "null"], "minimum": 0}, "sampling_interval_ms": {"type": "integer", "minimum": 250, "maximum": 3600000},
+        "metrics": {"$ref": "#/$defs/metrics"}, "simulated": {"type": "boolean"}
+      }, "additionalProperties": false
+    }
+  ],
+  "$defs": {
+    "platform": {"type": "object", "required": ["vendor", "mcu", "board", "architecture", "framework", "firmware_version"], "properties": {"vendor":{"type":"string"},"mcu":{"type":"string"},"board":{"type":"string"},"architecture":{"type":"string"},"framework":{"type":"string"},"firmware_version":{"type":"string"}}, "additionalProperties": false},
+    "capabilities": {"type":"object", "minProperties": 1, "properties":{"memory":{"$ref":"#/$defs/capabilityGroup"},"cpu":{"$ref":"#/$defs/capabilityGroup"},"runtime":{"$ref":"#/$defs/capabilityGroup"}}, "additionalProperties":false},
+    "capabilityGroup": {"type":"object", "minProperties":1, "additionalProperties":{"enum":["supported","unsupported","unavailable","disabled"]}},
+    "metrics": {"type":"object", "properties": {"memory":{"type":"object","additionalProperties":{"type":["integer","number","null"],"minimum":0}},"cpu":{"type":"object","additionalProperties":{"type":["integer","number","null"],"minimum":0}},"runtime":{"type":"object","additionalProperties":{"type":["integer","number","null"],"minimum":0}}}, "additionalProperties": false}
+  }
+}

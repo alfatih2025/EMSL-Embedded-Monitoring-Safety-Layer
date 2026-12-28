@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "emsl-embedded-monitoring"
+version = "0.1.0"
+description = "Local-first monitoring gateway and evidence-based diagnostics for embedded boards"
+requires-python = ">=3.11"
+license = "MIT"
+dependencies = ["starlette>=0.40,<2", "uvicorn>=0.30,<1", "pyserial>=3.5,<4", "jsonschema>=4.23,<5"]
+
+[project.optional-dependencies]
+dev = ["httpx>=0.27,<1"]
+
+[project.scripts]
+emsl-gateway = "emsl.gateway:main"
+emsl-simulator = "emsl.simulator:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+emsl = ["schemas/*.json"]
+
