@@ -4,6 +4,12 @@
 
 pub const EMSL_MAX_FRAME_BYTES: u32 = 512;
 
+#[cfg(not(test))]
+#[panic_handler]
+fn emsl_panic_handler(_: &core::panic::PanicInfo<'_>) -> ! {
+    loop {}
+}
+
 #[no_mangle]
 pub extern "C" fn emsl_frame_length_valid(length: u32, capacity: u32) -> bool {
     length > 0 && length.saturating_add(1) <= EMSL_MAX_FRAME_BYTES && length.saturating_add(1) <= capacity
