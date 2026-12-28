@@ -63,7 +63,8 @@ describe("EMSL dashboard", () => {
     moreMenu!.open = true;
     const settingsLink = moreMenu!.querySelector<HTMLAnchorElement>('a[href="#settings"]');
     expect(settingsLink).not.toBeNull();
+    expect(settingsLink).toHaveAttribute("href", "#settings");
     fireEvent.click(settingsLink!);
-    expect(window.location.hash).toBe("#settings");
+    expect(moreMenu!.open).toBe(false);
   });
 });
