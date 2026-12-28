@@ -35,12 +35,15 @@ describe("EMSL dashboard", () => {
     window.location.hash = "#settings";
     localStorage.clear();
     render(<App />);
+    fireEvent.change(screen.getByLabelText("Display interval"), { target: { value: "5 seconds" } });
+    fireEvent.change(screen.getByLabelText("Motion preference"), { target: { value: "System" } });
     fireEvent.click(screen.getByRole("button", { name: "Save preferences" }));
     expect(screen.getByText("Preferences saved for this browser.")).toBeInTheDocument();
     expect(JSON.parse(localStorage.getItem("emsl.dashboard.settings") || "{}")).toEqual({
-      interval: "1 second",
-      motion: "Reduced",
+      interval: "5 seconds",
+      motion: "System",
     });
+    expect(document.documentElement).toHaveAttribute("data-motion", "system");
   });
 
   it("changes chart range and pauses live fixture updates", () => {
