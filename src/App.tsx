@@ -14,14 +14,28 @@ type Page = "overview" | "memory" | "processor" | "diagnostics" | "devices" | "s
 type Connection = "connected" | "stale" | "disconnected";
 
 const pages: { id: Page; label: string }[] = [
-  { id: "overview", label: "Overview" },
-  { id: "memory", label: "Memory" },
-  { id: "processor", label: "Processor" },
-  { id: "diagnostics", label: "Diagnostics" },
-  { id: "devices", label: "Devices" },
-  { id: "sessions", label: "Sessions" },
-  { id: "settings", label: "Settings" },
+  { id: "overview", label: "Ringkasan" },
+  { id: "memory", label: "Memori" },
+  { id: "processor", label: "Prosesor" },
+  { id: "diagnostics", label: "Diagnostik" },
+  { id: "devices", label: "Perangkat" },
+  { id: "sessions", label: "Sesi" },
+  { id: "settings", label: "Pengaturan" },
 ];
+
+const mobilePrimaryPages: Page[] = ["overview", "memory", "processor", "devices"];
+
+const timeRanges = [
+  { label: "10 menit", value: "10 min" },
+  { label: "30 menit", value: "30 min" },
+  { label: "2 jam", value: "2 hr" },
+];
+
+const connectionLabels: Record<Connection, string> = {
+  connected: "Terhubung",
+  stale: "Data terlambat",
+  disconnected: "Terputus",
+};
 
 const demoSeries = [
   { time: "09:20", heap: 118, sram: 58 },
@@ -34,13 +48,13 @@ const demoSeries = [
 ];
 
 type DashboardSettings = {
-  interval: "1 second" | "5 seconds" | "30 seconds";
-  motion: "Reduced" | "System";
+  interval: "1 detik" | "5 detik" | "30 detik";
+  motion: "Dikurangi" | "Ikuti sistem";
 };
 
 const defaultSettings: DashboardSettings = {
-  interval: "1 second",
-  motion: "Reduced",
+  interval: "1 detik",
+  motion: "Dikurangi",
 };
 
 function loadSettings(): DashboardSettings {
@@ -51,10 +65,14 @@ function loadSettings(): DashboardSettings {
     if (!parsed || typeof parsed !== "object") return defaultSettings;
     const candidate = parsed as Record<string, unknown>;
     return {
-      interval: candidate.interval === "5 seconds" || candidate.interval === "30 seconds"
-        ? candidate.interval
-        : defaultSettings.interval,
-      motion: candidate.motion === "System" ? "System" : defaultSettings.motion,
+      interval: candidate.interval === "5 detik" || candidate.interval === "5 seconds"
+        ? "5 detik"
+        : candidate.interval === "30 detik" || candidate.interval === "30 seconds"
+          ? "30 detik"
+          : defaultSettings.interval,
+      motion: candidate.motion === "Ikuti sistem" || candidate.motion === "System"
+        ? "Ikuti sistem"
+        : defaultSettings.motion,
     };
   } catch {
     return defaultSettings;
@@ -84,7 +102,7 @@ function App() {
   }, [page]);
 
   useEffect(() => {
-    document.documentElement.dataset.motion = settings.motion.toLowerCase();
+    document.documentElement.dataset.motion = settings.motion === "Dikurangi" ? "reduced" : "system";
   }, [settings.motion]);
 
   const saveSettings = (next: DashboardSettings) => {
@@ -94,10 +112,11 @@ function App() {
 
   return (
     <div className="app-shell">
-      <aside className="side-rail" aria-label="Primary navigation">
-        <a className="wordmark" href="#overview" aria-label="EMSL overview">
+      <a className="skip-link" href="#main-content">Lewati ke konten</a>
+      <aside className="side-rail" aria-label="Navigasi utama">
+        <a className="wordmark" href="#overview" aria-label="EMSL, buka ringkasan">
           <strong>emsl</strong>
-          <span>field instruments</span>
+          <span>pemantauan perangkat</span>
         </a>
 
         <nav className="rail-nav">
@@ -117,20 +136,24 @@ function App() {
           <span className={`status-mark status-mark--${connection}`} aria-hidden="true" />
           <div>
             <strong>ESP32 DevKit V1</strong>
-            <small>{connection === "connected" ? "Telemetry current" : connection === "stale" ? "Telemetry stale" : "Disconnected"}</small>
+            <small>{connectionLabels[connection]}</small>
           </div>
         </div>
       </aside>
 
-      <main className="main-panel">
+      <main className="main-panel" id="main-content">
         <header className="topbar">
-          <div>
-            <span className="demo-badge">SIMULATED DATA</span>
-            <span className="topbar-status">Demo fixture / local gateway</span>
+          <div className="topbar-brand">
+            <a className="mobile-wordmark" href="#overview" aria-label="EMSL, buka ringkasan">
+              <strong>emsl</strong>
+              <span>pemantauan perangkat</span>
+            </a>
+            <div className="topbar-copy">
+              <span className="demo-badge">Data simulasi</span>
+              <span className="topbar-status">Pratinjau lokal</span>
+            </div>
           </div>
-          <button className="session-button" type="button" onClick={() => { window.location.hash = "sessions"; setPage("sessions"); }}>
-            Session 01
-          </button>
+          <a className="session-button" href="#sessions">Buka sesi</a>
         </header>
 
         {connection === "disconnected" && <StateNotice kind="disconnected" />}
@@ -143,7 +166,7 @@ function App() {
             paused={paused}
             setPaused={setPaused}
             connection={connection}
-            updateIntervalMs={settings.interval === "1 second" ? 1000 : settings.interval === "5 seconds" ? 5000 : 30000}
+            updateIntervalMs={settings.interval === "1 detik" ? 1000 : settings.interval === "5 detik" ? 5000 : 30000}
           />
         )}
         {page === "memory" && <Memory />}
@@ -154,17 +177,34 @@ function App() {
         {page === "settings" && <Settings settings={settings} onSave={saveSettings} />}
       </main>
 
-      <nav className="mobile-nav" aria-label="Mobile navigation">
-        {pages.slice(0, 5).map((item) => (
+      <nav className="mobile-nav" aria-label="Navigasi seluler">
+        {pages.filter((item) => mobilePrimaryPages.includes(item.id)).map((item) => (
           <a
             key={item.id}
             href={`#${item.id}`}
             className={page === item.id ? "mobile-link is-active" : "mobile-link"}
             aria-current={page === item.id ? "page" : undefined}
           >
-            {item.label}
+            {item.id === "overview" ? "Pantau" : item.label}
           </a>
         ))}
+        <details
+          className={pages.some((item) => item.id === page && !mobilePrimaryPages.includes(item.id)) ? "mobile-more is-active" : "mobile-more"}
+        >
+          <summary>Lainnya</summary>
+          <div className="mobile-more-menu">
+            {pages.filter((item) => !mobilePrimaryPages.includes(item.id)).map((item) => (
+              <a
+                key={item.id}
+                href={`#${item.id}`}
+                aria-current={page === item.id ? "page" : undefined}
+                onClick={(event) => event.currentTarget.closest("details")?.removeAttribute("open")}
+              >
+                {item.label}
+              </a>
+            ))}
+          </div>
+        </details>
       </nav>
     </div>
   );
@@ -173,11 +213,11 @@ function App() {
 function StateNotice({ kind }: { kind: "disconnected" | "stale" }) {
   return (
     <div className={`state-notice state-notice--${kind}`} role="status">
-      <strong>{kind === "disconnected" ? "Gateway disconnected" : "Telemetry is stale"}</strong>
+      <strong>{kind === "disconnected" ? "Gateway terputus" : "Data perangkat terlambat"}</strong>
       <span>
         {kind === "disconnected"
-          ? "Last received fixture values remain visible and are not live."
-          : "No valid frame has arrived within the configured freshness window."}
+          ? "Nilai terakhir masih terlihat dan tidak diperbarui."
+          : "Belum ada data baru dalam batas waktu pemantauan."}
       </span>
     </div>
   );
@@ -229,50 +269,50 @@ function Overview({
 
   return (
     <div className="page overview-page">
-      <PageHeading title="Device observatory" detail="ESP32 DevKit V1, USB serial, firmware 0.1.0" />
+      <PageHeading title="Pemantauan perangkat" detail="ESP32 DevKit V1, USB serial, firmware 0.1.0" />
 
-      <section className="overview-grid" aria-label="Device overview">
+      <section className="overview-grid" aria-label="Ringkasan perangkat">
         <article className="device-record">
           <div className="record-heading">
             <div>
-              <span className="meta-label">Selected device</span>
-              <h2>Workshop board</h2>
+              <span className="meta-label">Perangkat aktif</span>
+              <h2>Papan bengkel</h2>
             </div>
             <span className={`connection-label connection-label--${connection}`}>
-              {connection === "connected" ? "Connected" : connection === "stale" ? "Stale" : "Disconnected"}
+              {connectionLabels[connection]}
             </span>
           </div>
           <dl className="identity-grid">
             <div><dt>MCU</dt><dd>ESP32</dd></div>
-            <div><dt>Transport</dt><dd>USB serial</dd></div>
+            <div><dt>Antarmuka</dt><dd>USB serial</dd></div>
             <div><dt>Firmware</dt><dd>0.1.0</dd></div>
-            <div><dt>Last frame</dt><dd>09:50:12</dd></div>
+            <div><dt>Data terakhir</dt><dd>09.50.12</dd></div>
           </dl>
         </article>
 
         <article className="memory-note">
-          <span className="meta-label">Memory condition</span>
-          <h2>Free heap is easing down.</h2>
-          <p>The demo trend fell across the sample window. It is a pattern to investigate, not a confirmed leak.</p>
+          <span className="meta-label">Kondisi memori</span>
+          <h2>Heap bebas menurun.</h2>
+          <p>Tren pada data simulasi turun. Periksa lebih lanjut sebelum menyimpulkan ada kebocoran.</p>
         </article>
       </section>
 
       <section className="timeline-section" aria-labelledby="timeline-title">
         <div className="section-head">
           <div>
-            <h2 id="timeline-title">Resource timeline</h2>
-            <p>Free heap and SRAM, KiB</p>
+            <h2 id="timeline-title">Riwayat sumber daya</h2>
+            <p>Heap bebas dan SRAM, KiB</p>
           </div>
-          <div className="range-control" aria-label="Time range">
-            {["10 min", "30 min", "2 hr"].map((item) => (
+          <div className="range-control" aria-label="Rentang waktu">
+            {timeRanges.map(({ label, value }) => (
               <button
                 type="button"
-                key={item}
-                className={range === item ? "range-button is-active" : "range-button"}
-                aria-pressed={range === item}
-                onClick={() => setRange(item)}
+                key={value}
+                className={range === value ? "range-button is-active" : "range-button"}
+                aria-pressed={range === value}
+                onClick={() => setRange(value)}
               >
-                {item}
+                {label}
               </button>
             ))}
           </div>
@@ -280,10 +320,10 @@ function Overview({
 
         <div className="chart-wrap">
           <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={visibleSeries} margin={{ top: 12, right: 8, bottom: 0, left: -12 }}>
+            <LineChart data={visibleSeries} margin={{ top: 12, right: 8, bottom: 0, left: 0 }}>
               <CartesianGrid stroke="var(--color-grid)" strokeDasharray="2 4" vertical={false} />
               <XAxis dataKey="time" stroke="var(--color-muted)" tickLine={false} axisLine={false} />
-              <YAxis stroke="var(--color-muted)" tickLine={false} axisLine={false} unit=" KiB" />
+              <YAxis width={36} stroke="var(--color-muted)" tickLine={false} axisLine={false} />
               <Tooltip
                 cursor={{ stroke: "var(--color-muted)", strokeDasharray: "2 4" }}
                 contentStyle={{
@@ -295,7 +335,7 @@ function Overview({
                 }}
               />
               <ReferenceLine x="09:40" stroke="var(--color-clay)" strokeDasharray="4 4" />
-              <Line type="monotone" dataKey="heap" name="Free heap" stroke="var(--color-forest)" strokeWidth={3} dot={{ r: 3 }} activeDot={{ r: 5 }} />
+              <Line type="monotone" dataKey="heap" name="Heap bebas" stroke="var(--color-forest)" strokeWidth={3} dot={{ r: 3 }} activeDot={{ r: 5 }} />
               <Line type="monotone" dataKey="sram" name="SRAM" stroke="var(--color-moss)" strokeWidth={2} dot={false} />
             </LineChart>
           </ResponsiveContainer>
@@ -306,37 +346,37 @@ function Overview({
           aria-pressed={paused}
           onClick={() => setPaused(!paused)}
         >
-          {paused ? "Resume updates" : "Pause updates"}
+          {paused ? "Lanjutkan pembaruan" : "Jeda pembaruan"}
         </button>
       </section>
 
-      <section className="lower-grid" aria-label="Processor and field notes">
+      <section className="lower-grid" aria-label="Prosesor dan catatan">
         <article className="processor-strip">
-          <span className="meta-label">Processor</span>
+          <span className="meta-label">Prosesor</span>
           <dl>
-            <div><dt>Clock</dt><dd>240 MHz</dd></div>
-            <div><dt>Cores</dt><dd>2</dd></div>
-            <div><dt>Utilization</dt><dd className="unsupported">Unsupported</dd></div>
-            <div><dt>Uptime</dt><dd>2h 14m</dd></div>
+            <div><dt>Frekuensi clock</dt><dd>240 MHz</dd></div>
+            <div><dt>Jumlah inti</dt><dd>2</dd></div>
+            <div><dt>Penggunaan</dt><dd className="unsupported">Tidak tersedia</dd></div>
+            <div><dt>Waktu aktif</dt><dd>2j 14m</dd></div>
           </dl>
         </article>
 
         <article className="field-notes">
-          <span className="meta-label">Field notes</span>
-          <h2>Measurement caveat</h2>
-          <p>Free heap and SRAM are distinct measurements. CPU utilization is not exposed by this adapter.</p>
+          <span className="meta-label">Catatan teknis</span>
+          <h2>Perbedaan pengukuran</h2>
+          <p>Heap bebas dan SRAM adalah ukuran berbeda. Adaptor ini tidak menyediakan penggunaan CPU.</p>
         </article>
       </section>
 
       <section className="event-log" aria-labelledby="event-title">
         <div className="section-head compact-head">
-          <h2 id="event-title">Recent events</h2>
-          <a href="#sessions">View session</a>
+          <h2 id="event-title">Aktivitas terbaru</h2>
+          <a href="#sessions">Lihat sesi</a>
         </div>
         <ol>
-          <li><time>09:50:12</time><span>Telemetry frame received</span><small>Sequence 042</small></li>
-          <li><time>09:40:03</time><span>Device reset marker</span><small>Uptime reset</small></li>
-          <li><time>09:38:44</time><span>Session connected</span><small>USB serial</small></li>
+          <li><time>09.50.12</time><span>Data perangkat diterima</span><small>Urutan 042</small></li>
+          <li><time>09.40.03</time><span>Perangkat dimulai ulang</span><small>Waktu aktif diatur ulang</small></li>
+          <li><time>09.38.44</time><span>Sesi dimulai</span><small>USB serial</small></li>
         </ol>
       </section>
     </div>
@@ -345,29 +385,36 @@ function Overview({
 
 function Memory() {
   const regions = [
-    { name: "SRAM", kind: "Physical RAM", free: "58 KiB", total: "320 KiB", source: "Adapter" },
-    { name: "Heap", kind: "Usable heap", free: "109 KiB", total: "180 KiB", source: "ESP32 API" },
-    { name: "Largest block", kind: "Contiguous allocation", free: "36 KiB", total: "Not applicable", source: "ESP32 API" },
-    { name: "Flash", kind: "Build capacity", free: "2.5 MiB", total: "4 MiB", source: "Build metadata" },
+    { name: "SRAM", kind: "Memori fisik", free: "58 KiB", total: "320 KiB", source: "Adaptor" },
+    { name: "Heap", kind: "Heap tersedia", free: "109 KiB", total: "180 KiB", source: "API ESP32" },
+    { name: "Blok terbesar", kind: "Alokasi berurutan", free: "36 KiB", total: "Tidak berlaku", source: "API ESP32" },
+    { name: "Flash", kind: "Kapasitas build", free: "2,5 MiB", total: "4 MiB", source: "Metadata build" },
   ];
 
   return (
     <div className="page">
-      <PageHeading title="Memory regions" detail="Each value keeps its source and measurement meaning." />
-      <section className="memory-table" aria-label="Memory regions">
-        <div className="table-head"><span>Region</span><span>Free</span><span>Capacity</span><span>Source</span></div>
-        {regions.map((region) => (
-          <div className="table-row" key={region.name}>
-            <div><strong>{region.name}</strong><small>{region.kind}</small></div>
-            <span className="num">{region.free}</span>
-            <span className="num">{region.total}</span>
-            <span>{region.source}</span>
-          </div>
-        ))}
-      </section>
+      <PageHeading title="Kapasitas memori" detail="Data simulasi dan sumber tiap pengukuran." />
+      <div className="memory-table-wrap">
+        <table className="memory-table">
+          <caption className="visually-hidden">Ringkasan wilayah memori</caption>
+          <thead>
+            <tr><th scope="col">Wilayah</th><th scope="col">Tersedia</th><th scope="col">Kapasitas</th><th scope="col">Sumber</th></tr>
+          </thead>
+          <tbody>
+            {regions.map((region) => (
+              <tr key={region.name}>
+                <th scope="row"><strong>{region.name}</strong><small>{region.kind}</small></th>
+                <td data-label="Tersedia" className="num">{region.free}</td>
+                <td data-label="Kapasitas" className="num">{region.total}</td>
+                <td data-label="Sumber">{region.source}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
       <aside className="caveat-panel">
-        <h2>Read these measurements separately</h2>
-        <p>Physical SRAM, free heap, and largest contiguous block describe different conditions. Fragmentation is not shown because the adapter fixture does not provide sufficient allocator evidence.</p>
+        <h2>Bandingkan dengan cermat</h2>
+        <p>SRAM, heap bebas, dan blok memori terbesar mengukur hal berbeda. Data simulasi ini tidak cukup untuk menyimpulkan adanya fragmentasi.</p>
       </aside>
     </div>
   );
@@ -376,23 +423,23 @@ function Memory() {
 function Processor() {
   return (
     <div className="page">
-      <PageHeading title="Processor" detail="Platform-supported runtime measurements only." />
+      <PageHeading title="Prosesor" detail="Data yang tersedia dari platform." />
       <section className="processor-layout">
         <article className="processor-main">
-          <span className="meta-label">CPU clock</span>
+          <span className="meta-label">Frekuensi CPU</span>
           <strong className="large-readout">240 MHz</strong>
-          <p>Configured clock frequency. This is not CPU utilization.</p>
+          <p>Frekuensi yang dikonfigurasi, bukan persentase penggunaan CPU.</p>
         </article>
         <dl className="processor-facts">
-          <div><dt>Core count</dt><dd>2</dd></div>
-          <div><dt>Uptime</dt><dd>2h 14m</dd></div>
-          <div><dt>Utilization</dt><dd>Unsupported</dd></div>
-          <div><dt>Tasks</dt><dd>Not exposed</dd></div>
+          <div><dt>Jumlah inti</dt><dd>2</dd></div>
+          <div><dt>Waktu aktif</dt><dd>2j 14m</dd></div>
+          <div><dt>Penggunaan CPU</dt><dd>Tidak tersedia</dd></div>
+          <div><dt>Tugas</dt><dd>Tidak tersedia</dd></div>
         </dl>
       </section>
       <aside className="caveat-panel">
-        <h2>Utilization is not inferred</h2>
-        <p>The adapter does not expose a defensible utilization measurement, so this value remains unsupported rather than being estimated from clock frequency.</p>
+        <h2>Penggunaan CPU tidak ditebak</h2>
+        <p>Adaptor tidak mengirim nilai penggunaan CPU. Frekuensi clock tidak dapat menggantikan pengukuran tersebut.</p>
       </aside>
     </div>
   );
@@ -401,23 +448,23 @@ function Processor() {
 function Diagnostics() {
   return (
     <div className="page">
-      <PageHeading title="Diagnostics" detail="Evidence-led observations from the active session." />
+      <PageHeading title="Diagnostik" detail="Temuan dari sesi simulasi." />
       <section className="finding">
-        <div className="finding-status">Watch</div>
+        <div className="finding-status">Periksa</div>
         <div>
-          <h2>Possible leak pattern</h2>
-          <p className="finding-summary">Free heap trends downward across the 30 minute demo window.</p>
+          <h2>Tren heap menurun</h2>
+          <p className="finding-summary">Data simulasi menunjukkan heap bebas turun selama rentang pengamatan.</p>
           <dl className="finding-grid">
-            <div><dt>Evidence</dt><dd>Free heap fell from 118 to 109 KiB in fixture samples.</dd></div>
-            <div><dt>Confidence</dt><dd>Low</dd></div>
-            <div><dt>Likely causes</dt><dd>Allocation growth or allocator fragmentation.</dd></div>
-            <div><dt>Next investigation</dt><dd>Compare total heap, largest free block, and allocation events over a longer window.</dd></div>
+            <div><dt>Bukti</dt><dd>Heap bebas turun dari 118 ke 109 KiB pada sampel simulasi.</dd></div>
+            <div><dt>Tingkat keyakinan</dt><dd>Rendah</dd></div>
+            <div><dt>Kemungkinan penyebab</dt><dd>Alokasi bertambah atau memori terfragmentasi.</dd></div>
+            <div><dt>Pemeriksaan lanjutan</dt><dd>Bandingkan heap total, blok bebas terbesar, dan riwayat alokasi.</dd></div>
           </dl>
         </div>
       </section>
       <aside className="caveat-panel">
-        <h2>Why am I seeing this?</h2>
-        <p>This watch finding uses a trend rule, not a leak proof. A trend can be influenced by normal allocation, sampling, and firmware state.</p>
+        <h2>Makna temuan</h2>
+        <p>Tren turun adalah tanda untuk diperiksa, bukan bukti kebocoran. Alokasi normal dan kondisi firmware juga dapat memengaruhi hasil.</p>
       </aside>
     </div>
   );
@@ -432,25 +479,25 @@ function Devices({
 }) {
   return (
     <div className="page">
-      <PageHeading title="Devices" detail="One local device session is active." />
+      <PageHeading title="Perangkat" detail="Status koneksi pada pratinjau lokal." />
       <section className="device-list">
         <div className="device-row">
           <div>
-            <strong>Workshop board</strong>
+            <strong>Papan bengkel</strong>
             <small>ESP32 DevKit V1 / USB serial</small>
           </div>
           <span className={`connection-label connection-label--${connection}`}>
-            {connection === "connected" ? "Connected" : connection === "stale" ? "Stale" : "Disconnected"}
+            {connectionLabels[connection]}
           </span>
           {connection === "disconnected" ? (
-            <button type="button" className="btn btn-primary" onClick={() => setConnection("connected")}>Connect</button>
+            <button type="button" className="btn btn-primary" onClick={() => setConnection("connected")}>Hubungkan</button>
           ) : (
-            <button type="button" className="btn" onClick={() => setConnection("disconnected")}>Disconnect</button>
+            <button type="button" className="btn" onClick={() => setConnection("disconnected")}>Putuskan</button>
           )}
         </div>
       </section>
-      <div className="state-controls" aria-label="Demo connection state">
-        <span>Preview connection state</span>
+      <div className="state-controls" aria-label="Status koneksi simulasi">
+        <span>Uji status koneksi</span>
         {(["connected", "stale", "disconnected"] as Connection[]).map((state) => (
           <button
             type="button"
@@ -459,7 +506,7 @@ function Devices({
             aria-pressed={connection === state}
             onClick={() => setConnection(state)}
           >
-            {state}
+            {connectionLabels[state]}
           </button>
         ))}
       </div>
@@ -475,7 +522,7 @@ function Sessions() {
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement("a");
     anchor.href = url;
-    anchor.download = "emsl-session-01.json";
+    anchor.download = "sesi-emsl-01.json";
     anchor.click();
     URL.revokeObjectURL(url);
     setExported(true);
@@ -483,15 +530,15 @@ function Sessions() {
 
   return (
     <div className="page">
-      <PageHeading title="Sessions" detail="Local session history and export." />
+      <PageHeading title="Sesi" detail="Riwayat dan ekspor sesi simulasi." />
       <section className="session-list">
         <div className="session-row">
-          <div><strong>Session 01</strong><small>Today, 09:38</small></div>
-          <span>Demo fixture</span>
-          <button type="button" className="btn" onClick={exportSession}>Export JSON</button>
+          <div><strong>Sesi 01</strong><small>Hari ini, 09.38</small></div>
+          <span>Data simulasi</span>
+          <button type="button" className="btn" onClick={exportSession}>Ekspor JSON</button>
         </div>
       </section>
-      <p className="export-feedback" role="status">{exported ? "Demo session export prepared." : ""}</p>
+      <p className="export-feedback" role="status">{exported ? "Berkas sesi simulasi berhasil disiapkan." : ""}</p>
     </div>
   );
 }
@@ -509,31 +556,31 @@ function Settings({
 
   return (
     <div className="page">
-      <PageHeading title="Settings" detail="Sampling, display, and accessibility preferences." />
+      <PageHeading title="Pengaturan" detail="Atur pembaruan data dan gerakan antarmuka." />
       <form className="settings-form" onSubmit={(event) => {
         event.preventDefault();
         onSave({ interval, motion });
         setSaved(true);
       }}>
         <label>
-          <span>Display interval</span>
+          <span>Interval pembaruan</span>
           <select value={interval} onChange={(event) => setInterval(event.target.value as DashboardSettings["interval"])}>
-            <option>1 second</option>
-            <option>5 seconds</option>
-            <option>30 seconds</option>
+            <option>1 detik</option>
+            <option>5 detik</option>
+            <option>30 detik</option>
           </select>
         </label>
         <label>
-          <span>Motion preference</span>
+          <span>Gerakan antarmuka</span>
           <select value={motion} onChange={(event) => setMotion(event.target.value as DashboardSettings["motion"])}>
-            <option>Reduced</option>
-            <option>System</option>
+            <option>Dikurangi</option>
+            <option>Ikuti sistem</option>
           </select>
         </label>
-        <button type="submit" className="btn btn-primary">Save preferences</button>
+        <button type="submit" className="btn btn-primary">Simpan pengaturan</button>
       </form>
       <p className="form-feedback" role="status">
-        {saved ? "Preferences saved for this browser." : "Preferences apply to this browser only."}
+        {saved ? "Pengaturan tersimpan di browser ini." : "Pengaturan berlaku untuk browser ini."}
       </p>
     </div>
   );
