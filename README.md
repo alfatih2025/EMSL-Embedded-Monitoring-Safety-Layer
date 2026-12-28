@@ -14,7 +14,7 @@ EMSL is a local-first embedded monitoring framework. Firmware adapters send boun
 - **Optimization Advisor:** evidence-linked investigation suggestions with a verify-before-changing note; it does not claim to repair firmware.
 - **Firmware source:** Arduino ESP32 classic, Arduino Uno R3/ATmega328P, and one Raspberry Pi Pico/RP2040 adapter using fixed buffers and bounded frame writes.
 - **Optional Rust module:** isolated `no_std` length/sequence helpers with a primitive C ABI; it is not required by the C++ firmware path.
-- **Dashboard:** local responsive field-instrument interface, live WebSocket updates, distinct metric capability states, stale/disconnected state, and persistent simulated-data badge.
+- **Dashboards:** the root React/Vite application follows the Phase 4 field-instrument direction and includes overview, memory, processor, diagnostics, devices/sessions, and settings pages. `apps/dashboard/` is a dependency-free gateway-connected interface with REST/WebSocket updates, capability states, stale/disconnected states, and a persistent simulated-data badge.
 - **Verification assets:** host tests, protocol fixtures, stress/soak guidance, adapter/support documentation, and release checklist. See the status table below for what has actually been run.
 
 ## Phase status
@@ -24,13 +24,14 @@ EMSL is a local-first embedded monitoring framework. Firmware adapters send boun
 | 1 — Foundation and protocol | Monorepo layout, architecture ADR, v1 schema/fixtures, capabilities, units, framing limit | Host tests run; protocol fixture checks reported below |
 | 2 — ESP32 adapter | Arduino-ESP32 source, heap/minimum/largest block, CPU frequency/cores, sampling config, bounded serializer | PlatformIO build and board test **not run** in this environment |
 | 3 — Gateway and serial | Python gateway, serial API, SQLite, WebSocket, simulator, stale/reset/sequence handling | Host integration tests; real serial hardware **not tested** |
+| 4 — Web dashboard (adjacent phase, landed from remote while checkpoint was being prepared) | React/TypeScript pages, responsive layout, simulated mode, charts and UI state tests | Dashboard tests/build to be checked after merge; gateway API wiring still pending in the root React dashboard |
 | 5 — Diagnostics | Low heap, cautious trend, largest block heuristic, stack watermark, reset/reconnect, stale handling | Deterministic host tests |
 | 6 — Rust integration | Optional `no_std` helper and C ABI | Cargo unavailable here; Rust tests/build **not run** |
 | 7 — AVR Uno | Fixed-buffer AVR adapter and free-SRAM estimate; unsupported heap/stack/utilization labels | PlatformIO build and hardware overhead **not measured** |
 | 8 — Adapter expansion | Conformance contract and exact Raspberry Pi Pico/RP2040 adapter | PlatformIO build and physical validation **not run** |
 | 9 — Hardening | Advisor, session import/export, simulator scenarios, host resilience/UI-state tests, docs | Host tests run; soak and physical overhead measurements still pending |
 
-Phase 4's full React/Vite dashboard implementation was not requested. This checkpoint includes a small static dashboard to exercise the gateway; it does not claim all Phase 4 acceptance criteria are complete.
+The root React/Vite dashboard and `apps/dashboard/` gateway-connected preview coexist for now. The React app still needs its live API/WebSocket client connected to the gateway contract; the static preview is the current live gateway surface.
 
 ## Requirements
 
@@ -60,6 +61,17 @@ Available API groups:
 - `POST /api/sessions/import`
 - `GET /api/devices/{id}/diagnostics`
 - `WS /ws/telemetry`
+
+## Run the React dashboard
+
+The root Vite dashboard is currently a local simulated-data interface. Start it separately from the gateway:
+
+```bash
+npm ci
+npm run dev -- --host 127.0.0.1 --port 4173
+```
+
+The gateway-served dashboard at `http://127.0.0.1:8765/` is the API/WebSocket-connected preview.
 
 ## Use the simulator
 
@@ -119,7 +131,8 @@ cargo test --manifest-path firmware/rust-bounded/Cargo.toml
 - Measure baseline-versus-EMSL flash, static SRAM, heap, sampling CPU time, serial bandwidth, and realistic AVR stack/SRAM headroom. Current report is explicitly marked `NOT MEASURED`.
 - Run the optional Rust tests/build and document cross-language comparison results; Cargo was unavailable during implementation.
 - Run longer gateway soak/load tests and confirm SQLite recovery under process restart and disk errors.
-- Complete a browser accessibility and screenshot review on desktop/mobile; the small static UI is not the full Phase 4 React/Vite dashboard.
+- Wire the root React/Vite dashboard to the gateway REST/WebSocket contract and remove duplicate static-preview behavior after parity is verified.
+- Complete a browser accessibility and screenshot review against the connected gateway and simulated/live states.
 - Add or validate JSON schema/runtime consistency, more parser fuzz cases, and exact platform support documentation from actual test evidence.
 - Review dependency versions and security/update policy before a tagged developer-preview release.
 
