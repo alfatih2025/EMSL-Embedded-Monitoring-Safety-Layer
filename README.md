@@ -1,47 +1,57 @@
-# EMSL — Embedded Monitoring & Safety Layer
+# EMSL: Lapisan Pemantauan dan Keselamatan Sistem Tertanam
 
-EMSL is a local-first embedded monitoring framework. Firmware adapters send bounded protocol-v1 telemetry over USB serial. A Python gateway validates frames, keeps local session history, exposes REST/WebSocket updates, and runs evidence-based diagnostics. A local dashboard explains the measurements and clearly labels synthetic data.
+EMSL adalah proyek untuk mengirim telemetri dari mikrokontroler ke gateway lokal, menyimpan riwayat sesi, dan membantu pengembang melihat kondisi perangkat. Firmware mengirim data melalui USB serial dengan protokol JSON berbatas ukuran. Gateway Python memvalidasi data, menyimpan sampel ke SQLite, menyediakan REST API dan WebSocket, serta menjalankan diagnostik berbasis aturan.
 
-> **Status:** Developer preview in progress. Host-side protocol/gateway/diagnostic work is being implemented and tested. Embedded builds and physical board measurements are not claimed unless a support-matrix entry says so.
+EMSL membantu menemukan gejala seperti heap bebas yang rendah atau terus menurun. EMSL tidak mencegah kerusakan memori, memperbaiki firmware, atau menjamin kompatibilitas dengan semua mikrokontroler. Setiap papan perlu adaptor yang sesuai dan pengujian pada perangkat fisik.
 
-## Features available in this checkpoint
+> **Status:** pratinjau pengembang. CI terbaru berhasil membangun firmware ESP32, Uno, dan Pico serta menjalankan tes dashboard, gateway, dan Rust. Pengujian pada papan fisik dan pengukuran penggunaan RAM, flash, serta CPU belum dilakukan.
 
-- **Protocol v1:** bounded newline-delimited JSON, a 512-byte maximum frame, hello capability declaration, telemetry sequence/uptime, JSON Schema, sample ESP32/AVR/RP2040 frames, parser/framer, and explicit unsupported/null semantics.
-- **Python gateway:** loopback-first REST and WebSocket service, USB serial selection/connect/disconnect, bounded frame parsing, device/session tracking, sequence-gap and uptime-reset events, reconnect-safe teardown, and stale-data status.
-- **Local persistence:** SQLite sessions, events, and telemetry samples; versioned JSON session export/import and CSV export.
-- **Simulator:** labeled healthy, slow free-heap decline, noisy, and reconnect/reset scenarios; no simulated sample is presented as live hardware.
-- **Diagnostics:** configurable low-heap warning, warm-up-aware sustained heap trend, largest-block heuristic, stack peak-use warning only when a valid limit is provided, stale telemetry and repeated reset/reconnect handling. Rules suppress unsupported metrics and include evidence, time window, confidence, thresholds, and caveats.
-- **Optimization Advisor:** evidence-linked investigation suggestions with a verify-before-changing note; it does not claim to repair firmware.
-- **Firmware source:** Arduino ESP32 classic, Arduino Uno R3/ATmega328P, and one Raspberry Pi Pico/RP2040 adapter using fixed buffers and bounded frame writes.
-- **Optional Rust module:** isolated `no_std` length/sequence helpers with a primitive C ABI; it is not required by the C++ firmware path.
-- **Dashboards:** the root React/Vite application follows the Phase 4 field-instrument direction and includes overview, memory, processor, diagnostics, devices/sessions, and settings pages. `apps/dashboard/` is a dependency-free gateway-connected interface with REST/WebSocket updates, capability states, stale/disconnected states, and a persistent simulated-data badge.
-- **Verification assets:** host tests, protocol fixtures, stress/soak guidance, adapter/support documentation, and release checklist. See the status table below for what has actually been run.
+## Fungsi proyek
 
-## Phase status
+- **Mengirim telemetri dengan batas yang jelas.** Protokol v1 memakai JSON berbasis baris dengan batas ukuran frame 512 byte. Perangkat mengumumkan metrik yang didukung, lalu mengirim sampel dengan nomor urut dan waktu aktif.
+- **Menghubungkan firmware ke aplikasi lokal.** Gateway menerima koneksi USB serial, memvalidasi frame, mencatat status perangkat dan sesi, lalu menyediakan data melalui REST API dan WebSocket.
+- **Menyimpan dan mengekspor riwayat.** Gateway menyimpan sesi, peristiwa, dan sampel telemetri di SQLite. Sesi dapat diekspor sebagai JSON atau CSV, serta diimpor kembali dalam batas ukuran yang ditetapkan.
+- **Menampilkan tren dan status.** Dashboard menampilkan grafik, informasi perangkat, sesi, dan diagnostik. Aplikasi React di direktori utama masih menggunakan data simulasi. Dashboard di `apps/dashboard/` terhubung ke REST API dan WebSocket gateway.
+- **Menandai gejala, bukan memperbaiki perangkat.** Diagnostik dapat memberi peringatan untuk heap rendah, tren heap menurun, blok bebas terbesar yang kecil, telemetri terlambat, atau perangkat yang berulang kali reset. Hasilnya merupakan petunjuk untuk pemeriksaan, bukan bukti pasti adanya kerusakan atau kebocoran memori.
+- **Membedakan jenis pengukuran.** Kapasitas SRAM, heap bebas, heap minimum, blok bebas terbesar, dan estimasi SRAM bebas memiliki arti berbeda. Nilai yang tidak didukung tidak diisi dengan angka buatan.
+- **Menyediakan adaptor firmware terbatas.** Source saat ini mencakup ESP32 klasik, Arduino Uno R3 berbasis ATmega328P, dan Raspberry Pi Pico berbasis RP2040. Tiap adaptor memakai buffer berukuran tetap dan penulisan frame berbatas.
+- **Menyertakan helper Rust opsional.** Modul `no_std` menyediakan pemeriksaan panjang dan nomor urut melalui C ABI. Jalur firmware C++ tidak bergantung pada modul ini.
 
-| Requested phase | Implemented in source/docs | Verification status |
+## Papan dan metrik yang tersedia
+
+| Target yang didukung | Metrik dari adaptor | Batasan |
 |---|---|---|
-| 1 — Foundation and protocol | Monorepo layout, architecture ADR, v1 schema/fixtures, capabilities, units, framing limit, bounded C++ helper | Python and host C++ checks run |
-| 2 — ESP32 adapter | Arduino-ESP32 source, heap/minimum/largest block, CPU frequency/cores, sampling config, bounded serializer | PlatformIO build and board test **not run** in this environment |
-| 3 — Gateway and serial | Python gateway, serial API, SQLite, WebSocket, simulator, stale/reset/sequence handling | Host integration tests; real serial hardware **not tested** |
-| 4 — Web dashboard (adjacent phase, landed from remote while checkpoint was being prepared) | React/TypeScript pages, responsive layout, simulated mode, charts and UI state tests | Dashboard tests/build to be checked after merge; gateway API wiring still pending in the root React dashboard |
-| 5 — Diagnostics | Low heap, warm-up and sustained trend, largest block heuristic, explicit stack peak-use semantics, reset/reconnect, stale handling | Deterministic host tests |
-| 6 — Rust integration | Optional `no_std` helper and C ABI | Cargo unavailable here; Rust tests/build **not run** |
-| 7 — AVR Uno | Fixed-buffer AVR adapter and free-SRAM estimate; unsupported heap/stack/utilization labels | PlatformIO build and hardware overhead **not measured** |
-| 8 — Adapter expansion | Conformance contract and exact Raspberry Pi Pico/RP2040 adapter | PlatformIO build and physical validation **not run** |
-| 9 — Hardening | Advisor, bounded session import/export, simulator scenarios, stress/soak scripts, CI workflow, security/contribution docs | Host suites and short stress run checked; longer soak and physical overhead measurements pending |
+| ESP32 DevKit V1 klasik | Heap bebas, heap minimum, blok bebas terbesar, frekuensi CPU, jumlah inti, waktu aktif | Utilisasi CPU tidak didukung |
+| Arduino Uno R3, ATmega328P | Kapasitas SRAM, estimasi SRAM bebas, clock, waktu aktif | Tidak melaporkan heap, penggunaan stack, atau utilisasi CPU. Buffer frame 512 byte mengambil bagian besar dari SRAM 2 KB |
+| Raspberry Pi Pico, RP2040 | Kapasitas SRAM, frekuensi CPU, jumlah inti, waktu aktif | Adaptor saat ini tidak melaporkan heap bebas. Dukungan ini hanya untuk Pico yang disebutkan, bukan seluruh papan berbasis RP2040 |
+| Simulator | Metrik sintetis untuk profil ESP32 | Bukan data perangkat fisik dan selalu ditandai sebagai simulasi |
 
-The root React/Vite dashboard and `apps/dashboard/` gateway-connected preview coexist for now. The React app still needs its live API/WebSocket client connected to the gateway contract; the static preview is the current live gateway surface.
+Build firmware pada target-target tersebut lulus di CI. Belum ada hasil pengukuran overhead atau validasi koneksi dan perilaku pada perangkat fisik. Karena itu, daftar ini tidak berarti EMSL sudah mendukung semua tipe mikrokontroler.
 
-## Requirements
+## Status implementasi dan verifikasi
 
-- Python 3.11+
-- Node.js 20+ for the dependency-free dashboard state tests
-- PlatformIO Core 6.x for embedded builds (not needed for gateway or simulator)
-- A USB data cable, supported board, serial permissions, and hardware for physical tests
-- Rust/Cargo only for the optional Rust module
+| Bagian | Yang tersedia | Status |
+|---|---|---|
+| Protokol | Skema v1, fixture, deklarasi kapabilitas, parser, pembatas frame | Tes host berjalan di CI |
+| Firmware ESP32 | Adaptor Arduino-ESP32 untuk ESP32 klasik | Build PlatformIO lulus di CI; belum diuji pada papan fisik |
+| Gateway dan serial | REST API, WebSocket, pemilihan port serial, simulator, SQLite, status data terlambat dan reset | Tes host lulus; koneksi ke perangkat serial fisik belum divalidasi |
+| Dashboard | Aplikasi React simulasi dan dashboard gateway di `apps/dashboard/` | Tes dan build lulus di CI; dashboard React utama belum terhubung langsung ke gateway |
+| Diagnostik | Aturan heap rendah dan tren, blok bebas terbesar, stack jika datanya valid, reset dan telemetri terlambat | Tes deterministik lulus |
+| Firmware Uno dan Pico | Adaptor Arduino AVR dan Arduino-Pico | Build PlatformIO lulus di CI; belum diuji pada papan fisik |
+| Modul Rust opsional | Helper `no_std` dan C ABI | Tes Cargo lulus di CI |
+| Pengukuran perangkat | Prosedur pengukuran RAM, flash, CPU, serial, dan stack | Belum dilakukan pada perangkat fisik |
 
-## Install and run the gateway
+## Kebutuhan
+
+- Python 3.11 atau lebih baru untuk gateway.
+- Node.js 20 atau lebih baru untuk tes dashboard dan aplikasi React.
+- PlatformIO Core 6.x untuk membangun firmware.
+- Papan yang didukung, kabel USB data, dan izin akses port serial untuk pengujian perangkat.
+- Rust dan Cargo hanya untuk menguji modul Rust opsional.
+
+## Menjalankan gateway
+
+Buat lingkungan Python, pasang dependensi, lalu jalankan gateway:
 
 ```bash
 python -m venv .venv
@@ -50,9 +60,9 @@ python -m pip install -e '.[dev]'
 emsl-gateway
 ```
 
-The gateway binds to `127.0.0.1:8765`. Open the dashboard at <http://127.0.0.1:8765/> and API docs at <http://127.0.0.1:8765/api/docs>. SQLite defaults to `~/.emsl/emsl.sqlite`; set `EMSL_DB_PATH` or pass `--db PATH` to select another location. The CLI rejects non-loopback hosts.
+Secara default, gateway hanya menerima koneksi lokal di `127.0.0.1:8765`. Buka <http://127.0.0.1:8765/> untuk dashboard yang terhubung ke gateway. Basis data SQLite tersimpan di `~/.emsl/emsl.sqlite`; atur `EMSL_DB_PATH` atau argumen `--db PATH` untuk memilih lokasi lain. CLI menolak alamat host non-loopback.
 
-Available API groups:
+Endpoint utama:
 
 - `GET /api/health`, `/api/ports`, `/api/devices`, `/api/sessions`
 - `POST /api/connect`, `/api/disconnect`
@@ -62,20 +72,22 @@ Available API groups:
 - `GET /api/devices/{id}/diagnostics`
 - `WS /ws/telemetry`
 
-## Run the React dashboard
+Gateway tidak menyediakan endpoint untuk mem-flash firmware atau menjalankan perintah pada mikrokontroler. Kontrol yang mengubah status terbatas pada koneksi serial dan simulator.
 
-The root Vite dashboard is currently a local simulated-data interface. Start it separately from the gateway:
+## Menjalankan dashboard React simulasi
+
+Aplikasi React di direktori utama berjalan terpisah dari gateway dan saat ini hanya menampilkan data simulasi:
 
 ```bash
 npm ci
 npm run dev -- --host 127.0.0.1 --port 4173
 ```
 
-The gateway-served dashboard at `http://127.0.0.1:8765/` is the API/WebSocket-connected preview.
+Untuk pemantauan melalui gateway, gunakan dashboard yang disajikan di <http://127.0.0.1:8765/>. Aplikasi tersebut menerima pembaruan REST API dan WebSocket serta menampilkan status kapabilitas dan koneksi.
 
-## Use the simulator
+## Menjalankan simulator
 
-Use the dashboard's **Start demo** control, or call:
+Dashboard gateway memiliki kontrol untuk memulai demo. Simulator juga dapat dijalankan melalui API:
 
 ```bash
 curl -X POST http://127.0.0.1:8765/api/simulator/start \
@@ -83,23 +95,25 @@ curl -X POST http://127.0.0.1:8765/api/simulator/start \
   -d '{"scenario":"leak","interval_ms":1000}'
 ```
 
-Scenarios: `healthy`, `leak`, `noisy`, and `reconnect`. The `simulated` field is set in every frame and the dashboard keeps a visible `SIMULATED DATA` badge.
+Skenario yang tersedia: `healthy`, `leak`, `noisy`, dan `reconnect`. Setiap frame simulasi memiliki penanda `simulated`; dashboard menampilkannya agar tidak tertukar dengan data perangkat.
 
-A standalone fixture stream can be printed with:
+Untuk mencetak fixture tanpa menjalankan gateway:
 
 ```bash
 emsl-simulator --scenario healthy --interval-ms 1000 --count 10
 ```
 
-## Protocol and metric semantics
+## Protokol dan arti metrik
 
-Every line is a UTF-8 JSON object with `protocol_version: "1.0"`. Frames over 512 bytes including newline are rejected; an oversized line is discarded through the next newline and the gateway continues. A `hello` declares `device_id`, new `session_id`, platform, sampling interval, and nested memory/CPU capability states. Telemetry reports monotonically increasing sequence and uptime. The gateway records its own receive time for freshness.
+Setiap baris berisi satu objek JSON UTF-8 dengan `protocol_version: "1.0"`. Gateway menolak frame yang melebihi 512 byte termasuk karakter newline. Jika sebuah frame terlalu panjang, gateway membuang sisa baris tersebut sampai newline sebelum melanjutkan pembacaan.
 
-Capability states are `supported`, `unsupported`, `unavailable`, and `disabled`. `null` means no numeric measurement; a measured zero is `0`. Unsupported metrics cannot carry numeric values. Physical SRAM, free heap, minimum free heap, largest contiguous free block, and free-SRAM estimate are distinct. CPU frequency never means CPU utilization. See [protocol v1](docs/protocol/PROTOCOL_V1.md) and the [JSON Schema](src/emsl/schemas/emsl-frame-v1.schema.json).
+Frame `hello` mengumumkan `device_id`, `session_id`, platform, interval sampel, dan status kapabilitas memori atau CPU. Frame telemetri membawa nomor urut yang meningkat dan waktu aktif perangkat. Gateway memakai waktu penerimaan lokal untuk menentukan apakah telemetri terlambat.
 
-## Firmware builds
+Status kapabilitas adalah `supported`, `unsupported`, `unavailable`, atau `disabled`. Nilai `null` berarti pengukuran tidak tersedia, sedangkan angka `0` berarti nilai yang benar-benar terukur nol. Frekuensi CPU bukan ukuran utilisasi CPU. Detail kontrak tersedia di [Protokol v1](docs/protocol/PROTOCOL_V1.md) dan [skema JSON](src/emsl/schemas/emsl-frame-v1.schema.json).
 
-Each adapter has a pinned PlatformIO environment:
+## Membangun firmware
+
+Setiap adaptor memiliki target PlatformIO sendiri:
 
 ```bash
 pio run -d firmware/esp32
@@ -107,9 +121,9 @@ pio run -d firmware/avr
 pio run -d firmware/rp2040
 ```
 
-Build output and exact toolchain versions must be recorded before changing a support-matrix row to compile-tested. No hardware measurements are published yet. AVR's 512-byte static frame buffer uses a significant share of its 2 KB SRAM; its real application headroom must be measured before treating the adapter as release-ready.
+CI terbaru berhasil membangun ketiga target tersebut. Build yang lulus tidak menggantikan pengujian pada papan fisik. Ukur penggunaan flash dan SRAM, heap saat beban kerja, waktu serialisasi, serta CPU sebelum memakai adaptor bersama aplikasi produksi. Pada Uno dengan SRAM 2 KB, periksa juga ruang untuk stack dan aplikasi karena buffer frame berukuran 512 byte cukup besar dibanding kapasitas tersebut.
 
-## Local checks
+## Menjalankan pemeriksaan
 
 ```bash
 python -m unittest discover -s tests -v
@@ -122,33 +136,30 @@ python scripts/soak_gateway.py --duration-seconds 60
 python -m json.tool src/emsl/schemas/emsl-frame-v1.schema.json >/dev/null
 ```
 
-The stress script starts an in-process gateway and simulator. The soak script connects to a gateway already running at `127.0.0.1:8765` and runs for one minute by default. The C++ bounded-helper unit check runs as part of Python unittest discovery when a host C++ compiler is available.
+Skrip stress menjalankan gateway dan simulator dalam proses pengujian. Skrip soak memerlukan gateway yang sudah berjalan di `127.0.0.1:8765`; durasi bawaan satu menit. Tes helper C++ berjalan bersama tes Python jika compiler C++ host tersedia.
 
-Rust checks, once Cargo is installed:
+Untuk modul Rust opsional:
 
 ```bash
 cargo test --manifest-path firmware/rust-bounded/Cargo.toml
 ```
 
-## What is still not complete
+## Pekerjaan yang masih diperlukan
 
-- Compile the ESP32, Uno, and Pico firmware with the pinned PlatformIO targets; fix any platform API/version issues and attach build logs.
-- Test each exact board over USB serial, including startup/reset/session IDs, reconnects, stale status, sequence gaps, supported/unsupported metrics, and dropped-frame behavior.
-- Measure baseline-versus-EMSL flash, static SRAM, heap, sampling CPU time, serial bandwidth, and realistic AVR stack/SRAM headroom. Current report is explicitly marked `NOT MEASURED`.
-- Run the optional Rust tests/build and document cross-language comparison results; Cargo was unavailable during implementation.
-- Run a longer gateway soak/load test and confirm SQLite recovery under process restart and disk errors. Only the short stress run has been exercised in this environment.
-- Wire the root React/Vite dashboard to the gateway REST/WebSocket contract and remove duplicate static-preview behavior after parity is verified.
-- Complete a browser accessibility and screenshot review against the connected gateway and simulated/live states.
-- Add or validate JSON schema/runtime consistency, more parser fuzz cases, and exact platform support documentation from actual test evidence.
-- Review dependency versions and security/update policy before a tagged developer-preview release.
+- Uji setiap target fisik melalui USB serial, termasuk boot, reset, sesi, reconnect, telemetri terlambat, nomor urut, kapabilitas metrik, dan frame yang dibuang.
+- Ukur penggunaan flash, SRAM statis, heap, waktu CPU untuk pengambilan sampel, bandwidth serial, serta ruang stack pada beban kerja nyata.
+- Pastikan ambang diagnostik sesuai dengan papan dan aplikasi. Penurunan heap adalah sinyal untuk diperiksa, bukan bukti kebocoran memori.
+- Hubungkan aplikasi React utama ke kontrak REST/WebSocket gateway setelah perilakunya disamakan dengan dashboard `apps/dashboard/`.
+- Lakukan pengujian soak lebih lama dan validasi pemulihan SQLite setelah proses berhenti atau terjadi kesalahan disk.
+- Perluas dukungan mikrokontroler dengan adaptor spesifik. Setiap adaptor harus menyatakan metrik yang benar-benar tersedia dan melewati tes kontrak, build, serta uji hardware sebelum dinyatakan didukung.
 
-The [support matrix](docs/support-matrix.md), [release checklist](docs/release-checklist.md), and [overhead report](reports/overhead-template.md) distinguish implemented source from verified hardware results. Do not mark an adapter hardware-tested from simulator or compile output alone.
+Lihat [matriks dukungan](docs/support-matrix.md), [daftar pemeriksaan rilis](docs/release-checklist.md), dan [templat pengukuran overhead](reports/overhead-template.md). Build firmware yang lulus tidak berarti adaptor sudah diuji pada hardware.
 
-## Documentation map
+## Dokumentasi
 
-- [Architecture and decisions](docs/architecture.md), [ADR 0001](docs/adr/0001-technology-and-protocol.md)
-- [Protocol v1](docs/protocol/PROTOCOL_V1.md), [adapter SDK](docs/adapter-sdk.md)
-- [Installation](docs/installation.md), [troubleshooting](docs/troubleshooting.md)
-- [Support matrix](docs/support-matrix.md), [hardware procedure](docs/hardware-test-procedure.md)
-- [Overhead measurement](docs/overhead-measurement.md), [release checklist](docs/release-checklist.md)
-- Phase prompts and product intent: [PRD](PRD_EMSL.md), [Phase 1](PHASE_01.md) through [Phase 9](PHASE_09.md), [design direction](DESIGN_DIRECTION.md)
+- [Arsitektur](docs/architecture.md) dan [ADR 0001](docs/adr/0001-technology-and-protocol.md)
+- [Protokol v1](docs/protocol/PROTOCOL_V1.md) dan [panduan penulisan adaptor](docs/adapter-authoring.md)
+- [Instalasi](docs/installation.md) dan [pemecahan masalah](docs/troubleshooting.md)
+- [Matriks dukungan](docs/support-matrix.md) dan [prosedur uji hardware](docs/hardware-test-procedure.md)
+- [Pengukuran overhead](docs/overhead-measurement.md) dan [daftar pemeriksaan rilis](docs/release-checklist.md)
+- [PRD](PRD_EMSL.md), [fase 1 hingga 9](PHASE_01.md), dan [arah desain](DESIGN_DIRECTION.md)
