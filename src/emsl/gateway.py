@@ -39,8 +39,12 @@ class Gateway:
                 try: q.get_nowait(); q.put_nowait(event)
                 except Exception: dead.append(q)
         for q in dead: self.queues.discard(q)
-    async def ingest(self,raw:bytes|str|dict,source:str="serial")->dict:
+    async def ingest(self,raw:bytes|str|dict,source:str="serial",transport_port:str|None=None)->dict:
         frame=validate_frame(raw); now=time.time(); kind=frame["type"]; did=frame["device_id"]
+        if source=="serial" and transport_port and did.endswith(("-unknown","-unconfigured","-no-unique-id")):
+            safe_port=re.sub(r"[^A-Za-z0-9_.-]","_",transport_port.strip("/"))
+            did=f"{did}@serial:{safe_port}"
+            frame={**frame,"device_id":did}
         if kind=="hello":
             old=self.current.pop(did,None)
             if old and old["session_id"]!=frame["session_id"]: self.store.finish_session(old["session_id"],"device_reset")
@@ -91,7 +95,7 @@ class Gateway:
                 chunk=conn.read(128)
                 if not chunk: continue
                 for line in framer.feed(chunk):
-                    try: asyncio.run_coroutine_threadsafe(self.ingest(line,"serial"),loop).result(3)
+                    try: asyncio.run_coroutine_threadsafe(self.ingest(line,"serial",port),loop).result(3)
                     except (ProtocolError,TimeoutError) as exc:
                         self.store.add_event(None,None,"frame_rejected",{"error":str(exc)}); asyncio.run_coroutine_threadsafe(self.publish({"event":"frame_rejected","error":str(exc)}),loop)
         except Exception as exc:
@@ -103,8 +107,17 @@ class Gateway:
                 try: conn.close()
                 except Exception: pass
             self.port=None
-            try: asyncio.run_coroutine_threadsafe(self.publish({"event":"transport_disconnected","port":port,"source":"serial"}),loop)
+            try:
+                asyncio.run_coroutine_threadsafe(self._serial_disconnected(port),loop).result(3)
             except Exception: pass
+    async def _serial_disconnected(self,port:str)->None:
+        self.port=None
+        self.source="offline"
+        for did,current in list(self.current.items()):
+            if current.get("source")=="serial":
+                self.store.finish_session(current["session_id"])
+                self.current[did]={**current,"connection_state":"disconnected"}
+        await self.publish({"event":"transport_disconnected","port":port,"source":"serial"})
     async def disconnect(self)->None:
         self.stop_event.set()
         if self.serial_thread and self.serial_thread.is_alive(): await asyncio.to_thread(self.serial_thread.join,2)

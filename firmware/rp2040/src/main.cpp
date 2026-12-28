@@ -8,9 +8,12 @@
 #ifndef EMSL_FIRMWARE_VERSION
 #define EMSL_FIRMWARE_VERSION "0.1.0"
 #endif
+#ifndef EMSL_DEVICE_ID
+#define EMSL_DEVICE_ID "rp2040-pico-unconfigured"
+#endif
 
 static char frame[EMSL_MAX_FRAME_BYTES];
-static char device_id[40] = "rp2040-pico-unknown";
+static char device_id[40] = EMSL_DEVICE_ID;
 static char session_id[24];
 static const uint32_t cpu_frequency_hz = 133000000UL;
 static uint32_t sequence_number=0, dropped_frames=0;

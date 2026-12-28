@@ -1,4 +1,4 @@
-import asyncio,tempfile,time,unittest
+import asyncio,json,tempfile,time,unittest
 from pathlib import Path
 from starlette.testclient import TestClient
 from emsl.diagnostics import Diagnostics
@@ -8,6 +8,23 @@ from emsl.simulator import frames
 from emsl.storage import Store
 
 class GatewayTests(unittest.IsolatedAsyncioTestCase):
+    async def test_unconfigured_serial_devices_are_isolated_by_port(self):
+        with tempfile.TemporaryDirectory() as td:
+            g=Gateway(Store(Path(td)/"ports.db"))
+            hello=json.loads((Path(__file__).parent/"fixtures"/"rp2040-hello.json").read_text())
+            hello={**hello,"device_id":"pico-unconfigured","session_id":"pico-session"}
+            await g.ingest(hello,"serial","/dev/ttyACM0")
+            telemetry={"protocol_version":"1.0","type":"telemetry","device_id":hello["device_id"],"session_id":hello["session_id"],"sequence":1,"uptime_ms":1000,"timestamp_ms":1000,"sampling_interval_ms":2000,"metrics":{"memory":{"sram_total_bytes":270336},"cpu":{"frequency_hz":133000000,"core_count":2,"utilization_percent":None}},"simulated":False}
+            await g.ingest(telemetry,"serial","/dev/ttyACM0")
+            hello_two={**hello,"device_id":"uno-unconfigured","session_id":"uno-session"}
+            await g.ingest(hello_two,"serial","/dev/ttyUSB0")
+            self.assertIn("pico-unconfigured@serial:dev_ttyACM0",g.hellos)
+            self.assertIn("uno-unconfigured@serial:dev_ttyUSB0",g.hellos)
+            await g._serial_disconnected("/dev/ttyACM0")
+            self.assertEqual(g.source,"offline")
+            self.assertEqual(g.port,None)
+            g.store.close()
+
     async def test_sequence_gaps_reset_and_capability_contract(self):
         with tempfile.TemporaryDirectory() as td:
             g=Gateway(Store(Path(td)/"g.db")); flow=list(frames(count=0)); hello=flow[0]

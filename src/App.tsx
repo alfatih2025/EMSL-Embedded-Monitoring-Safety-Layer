@@ -33,6 +33,34 @@ const demoSeries = [
   { time: "09:50", heap: 109, sram: 55 },
 ];
 
+type DashboardSettings = {
+  interval: "1 second" | "5 seconds" | "30 seconds";
+  motion: "Reduced" | "System";
+};
+
+const defaultSettings: DashboardSettings = {
+  interval: "1 second",
+  motion: "Reduced",
+};
+
+function loadSettings(): DashboardSettings {
+  try {
+    const saved = localStorage.getItem("emsl.dashboard.settings");
+    if (!saved) return defaultSettings;
+    const parsed: unknown = JSON.parse(saved);
+    if (!parsed || typeof parsed !== "object") return defaultSettings;
+    const candidate = parsed as Record<string, unknown>;
+    return {
+      interval: candidate.interval === "5 seconds" || candidate.interval === "30 seconds"
+        ? candidate.interval
+        : defaultSettings.interval,
+      motion: candidate.motion === "System" ? "System" : defaultSettings.motion,
+    };
+  } catch {
+    return defaultSettings;
+  }
+}
+
 function readPage(): Page {
   const hash = window.location.hash.slice(1) as Page;
   return pages.some((page) => page.id === hash) ? hash : "overview";
@@ -43,6 +71,7 @@ function App() {
   const [connection, setConnection] = useState<Connection>("connected");
   const [range, setRange] = useState("30 min");
   const [paused, setPaused] = useState(false);
+  const [settings, setSettings] = useState<DashboardSettings>(loadSettings);
 
   useEffect(() => {
     const onHash = () => setPage(readPage());
@@ -53,6 +82,15 @@ function App() {
   useEffect(() => {
     document.title = `${pages.find((item) => item.id === page)?.label} | EMSL`;
   }, [page]);
+
+  useEffect(() => {
+    document.documentElement.dataset.motion = settings.motion.toLowerCase();
+  }, [settings.motion]);
+
+  const saveSettings = (next: DashboardSettings) => {
+    setSettings(next);
+    localStorage.setItem("emsl.dashboard.settings", JSON.stringify(next));
+  };
 
   return (
     <div className="app-shell">
@@ -90,7 +128,7 @@ function App() {
             <span className="demo-badge">SIMULATED DATA</span>
             <span className="topbar-status">Demo fixture / local gateway</span>
           </div>
-          <button className="session-button" type="button" onClick={() => setPage("sessions")}>
+          <button className="session-button" type="button" onClick={() => { window.location.hash = "sessions"; setPage("sessions"); }}>
             Session 01
           </button>
         </header>
@@ -105,6 +143,7 @@ function App() {
             paused={paused}
             setPaused={setPaused}
             connection={connection}
+            updateIntervalMs={settings.interval === "1 second" ? 1000 : settings.interval === "5 seconds" ? 5000 : 30000}
           />
         )}
         {page === "memory" && <Memory />}
@@ -112,7 +151,7 @@ function App() {
         {page === "diagnostics" && <Diagnostics />}
         {page === "devices" && <Devices connection={connection} setConnection={setConnection} />}
         {page === "sessions" && <Sessions />}
-        {page === "settings" && <Settings />}
+        {page === "settings" && <Settings settings={settings} onSave={saveSettings} />}
       </main>
 
       <nav className="mobile-nav" aria-label="Mobile navigation">
@@ -159,13 +198,35 @@ function Overview({
   paused,
   setPaused,
   connection,
+  updateIntervalMs,
 }: {
   range: string;
   setRange: (value: string) => void;
   paused: boolean;
   setPaused: (value: boolean) => void;
   connection: Connection;
+  updateIntervalMs: number;
 }) {
+  const [series, setSeries] = useState(demoSeries);
+
+  useEffect(() => {
+    if (paused) return;
+    const timer = window.setInterval(() => {
+      setSeries((current) => {
+        const last = current[current.length - 1];
+        const [hour, minute] = last.time.split(":").map(Number);
+        const total = hour * 60 + minute + 5;
+        const nextTime = `${String(Math.floor(total / 60) % 24).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
+        const nextHeap = Math.max(96, Math.min(118, last.heap - (current.length % 3 === 0 ? -1 : 1)));
+        const nextSram = Math.max(52, Math.min(58, last.sram - (current.length % 4 === 0 ? -1 : 0)));
+        return [...current, { time: nextTime, heap: nextHeap, sram: nextSram }].slice(-18);
+      });
+    }, updateIntervalMs);
+    return () => window.clearInterval(timer);
+  }, [paused, updateIntervalMs]);
+
+  const visibleSeries = range === "10 min" ? series.slice(-3) : range === "30 min" ? series.slice(-6) : series.slice(-12);
+
   return (
     <div className="page overview-page">
       <PageHeading title="Device observatory" detail="ESP32 DevKit V1, USB serial, firmware 0.1.0" />
@@ -219,7 +280,7 @@ function Overview({
 
         <div className="chart-wrap">
           <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={demoSeries} margin={{ top: 12, right: 8, bottom: 0, left: -12 }}>
+            <LineChart data={visibleSeries} margin={{ top: 12, right: 8, bottom: 0, left: -12 }}>
               <CartesianGrid stroke="var(--color-grid)" strokeDasharray="2 4" vertical={false} />
               <XAxis dataKey="time" stroke="var(--color-muted)" tickLine={false} axisLine={false} />
               <YAxis stroke="var(--color-muted)" tickLine={false} axisLine={false} unit=" KiB" />
@@ -435,19 +496,28 @@ function Sessions() {
   );
 }
 
-function Settings() {
-  const [interval, setInterval] = useState("1 second");
-  const [demo, setDemo] = useState(true);
-  const [motion, setMotion] = useState("Reduced");
+function Settings({
+  settings,
+  onSave,
+}: {
+  settings: DashboardSettings;
+  onSave: (next: DashboardSettings) => void;
+}) {
+  const [interval, setInterval] = useState<DashboardSettings["interval"]>(settings.interval);
+  const [motion, setMotion] = useState<DashboardSettings["motion"]>(settings.motion);
   const [saved, setSaved] = useState(false);
 
   return (
     <div className="page">
       <PageHeading title="Settings" detail="Sampling, display, and accessibility preferences." />
-      <form className="settings-form" onSubmit={(event) => { event.preventDefault(); setSaved(true); }}>
+      <form className="settings-form" onSubmit={(event) => {
+        event.preventDefault();
+        onSave({ interval, motion });
+        setSaved(true);
+      }}>
         <label>
           <span>Display interval</span>
-          <select value={interval} onChange={(event) => setInterval(event.target.value)}>
+          <select value={interval} onChange={(event) => setInterval(event.target.value as DashboardSettings["interval"])}>
             <option>1 second</option>
             <option>5 seconds</option>
             <option>30 seconds</option>
@@ -455,14 +525,10 @@ function Settings() {
         </label>
         <label>
           <span>Motion preference</span>
-          <select value={motion} onChange={(event) => setMotion(event.target.value)}>
+          <select value={motion} onChange={(event) => setMotion(event.target.value as DashboardSettings["motion"])}>
             <option>Reduced</option>
             <option>System</option>
           </select>
-        </label>
-        <label className="check-label">
-          <input type="checkbox" checked={demo} onChange={(event) => setDemo(event.target.checked)} />
-          <span>Show persistent demo label</span>
         </label>
         <button type="submit" className="btn btn-primary">Save preferences</button>
       </form>
