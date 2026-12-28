@@ -1,5 +1,4 @@
 #include <Arduino.h>
-#include <pico/unique_id.h>
 #include <string.h>
 #include "emsl_bounded.h"
 
@@ -20,8 +19,6 @@ static bool emit(int n) {
   return true;
 }
 static void send_hello() {
-  char board_id[24]; pico_get_unique_board_id_string(board_id,sizeof(board_id));
-  snprintf(device_id,sizeof(device_id),"pico-%.16s",board_id);
   snprintf(session_id,sizeof(session_id),"boot-%08lx",static_cast<unsigned long>(micros()));
   const int n=snprintf(frame,sizeof(frame),
    "{\"protocol_version\":\"1.0\",\"type\":\"hello\",\"device_id\":\"%s\",\"session_id\":\"%s\",\"sequence\":0,\"uptime_ms\":%lu,\"sampling_interval_ms\":%u,\"platform\":{\"vendor\":\"Raspberry Pi\",\"mcu\":\"RP2040\",\"board\":\"Raspberry Pi Pico\",\"architecture\":\"ARM Cortex-M0+\",\"framework\":\"Arduino-Pico\",\"firmware_version\":\"%s\"},\"capabilities\":{\"memory\":{\"sram_total\":\"supported\",\"free_heap_bytes\":\"unsupported\"},\"cpu\":{\"frequency\":\"supported\",\"cores\":\"supported\",\"utilization\":\"unsupported\"}},\"simulated\":false}",
