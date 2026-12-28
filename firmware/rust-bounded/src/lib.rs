@@ -1,10 +1,10 @@
-#![cfg_attr(not(test), no_std)]
+#![cfg_attr(all(feature = "no_std", not(test)), no_std)]
 //! Optional, allocation-free FFI helpers. These helpers check lengths and sequence arithmetic;
 //! they do not parse JSON and do not claim to make a caller's unsafe memory access safe.
 
 pub const EMSL_MAX_FRAME_BYTES: u32 = 512;
 
-#[cfg(not(test))]
+#[cfg(all(feature = "no_std", not(test)))]
 #[panic_handler]
 fn emsl_panic_handler(_: &core::panic::PanicInfo<'_>) -> ! {
     loop {}
