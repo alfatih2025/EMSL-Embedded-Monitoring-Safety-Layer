@@ -8,7 +8,7 @@ from . import MAX_FRAME_BYTES, PROTOCOL_VERSION
 
 SCHEMA = json.loads((files("emsl") / "schemas" / "emsl-frame-v1.schema.json").read_text(encoding="utf-8"))
 _VALIDATOR = Draft202012Validator(SCHEMA)
-CAPABILITY_ALIASES={"memory":{"free_heap":"free_heap_bytes","heap_min":"minimum_free_heap_bytes","largest_block":"largest_free_block_bytes","sram_total":"sram_total_bytes","free_sram_estimate":"free_sram_estimate_bytes","stack_high_water":"stack_high_water_mark_bytes"},"cpu":{"frequency":"frequency_hz","cores":"core_count","utilization":"utilization_percent"}}
+CAPABILITY_ALIASES={"memory":{"free_heap":"free_heap_bytes","heap_min":"minimum_free_heap_bytes","largest_block":"largest_free_block_bytes","sram_total":"sram_total_bytes","free_sram_estimate":"free_sram_estimate_bytes"},"cpu":{"frequency":"frequency_hz","cores":"core_count","utilization":"utilization_percent"},"runtime":{"stack_peak_used":"stack_peak_used_bytes"}}
 
 class ProtocolError(ValueError):
     """Invalid or unsafe protocol frame."""

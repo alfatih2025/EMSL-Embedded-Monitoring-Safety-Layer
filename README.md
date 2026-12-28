@@ -10,7 +10,7 @@ EMSL is a local-first embedded monitoring framework. Firmware adapters send boun
 - **Python gateway:** loopback-first REST and WebSocket service, USB serial selection/connect/disconnect, bounded frame parsing, device/session tracking, sequence-gap and uptime-reset events, reconnect-safe teardown, and stale-data status.
 - **Local persistence:** SQLite sessions, events, and telemetry samples; versioned JSON session export/import and CSV export.
 - **Simulator:** labeled healthy, slow free-heap decline, noisy, and reconnect/reset scenarios; no simulated sample is presented as live hardware.
-- **Diagnostics:** configurable low-heap warning, cautious possible-leak trend, largest-block heuristic, valid stack-watermark warning, stale telemetry and repeated reset/reconnect handling. Rules suppress unsupported metrics and include evidence, time window, confidence, thresholds, and caveats.
+- **Diagnostics:** configurable low-heap warning, warm-up-aware sustained heap trend, largest-block heuristic, stack peak-use warning only when a valid limit is provided, stale telemetry and repeated reset/reconnect handling. Rules suppress unsupported metrics and include evidence, time window, confidence, thresholds, and caveats.
 - **Optimization Advisor:** evidence-linked investigation suggestions with a verify-before-changing note; it does not claim to repair firmware.
 - **Firmware source:** Arduino ESP32 classic, Arduino Uno R3/ATmega328P, and one Raspberry Pi Pico/RP2040 adapter using fixed buffers and bounded frame writes.
 - **Optional Rust module:** isolated `no_std` length/sequence helpers with a primitive C ABI; it is not required by the C++ firmware path.
@@ -21,15 +21,15 @@ EMSL is a local-first embedded monitoring framework. Firmware adapters send boun
 
 | Requested phase | Implemented in source/docs | Verification status |
 |---|---|---|
-| 1 — Foundation and protocol | Monorepo layout, architecture ADR, v1 schema/fixtures, capabilities, units, framing limit | Host tests run; protocol fixture checks reported below |
+| 1 — Foundation and protocol | Monorepo layout, architecture ADR, v1 schema/fixtures, capabilities, units, framing limit, bounded C++ helper | Python and host C++ checks run |
 | 2 — ESP32 adapter | Arduino-ESP32 source, heap/minimum/largest block, CPU frequency/cores, sampling config, bounded serializer | PlatformIO build and board test **not run** in this environment |
 | 3 — Gateway and serial | Python gateway, serial API, SQLite, WebSocket, simulator, stale/reset/sequence handling | Host integration tests; real serial hardware **not tested** |
 | 4 — Web dashboard (adjacent phase, landed from remote while checkpoint was being prepared) | React/TypeScript pages, responsive layout, simulated mode, charts and UI state tests | Dashboard tests/build to be checked after merge; gateway API wiring still pending in the root React dashboard |
-| 5 — Diagnostics | Low heap, cautious trend, largest block heuristic, stack watermark, reset/reconnect, stale handling | Deterministic host tests |
+| 5 — Diagnostics | Low heap, warm-up and sustained trend, largest block heuristic, explicit stack peak-use semantics, reset/reconnect, stale handling | Deterministic host tests |
 | 6 — Rust integration | Optional `no_std` helper and C ABI | Cargo unavailable here; Rust tests/build **not run** |
 | 7 — AVR Uno | Fixed-buffer AVR adapter and free-SRAM estimate; unsupported heap/stack/utilization labels | PlatformIO build and hardware overhead **not measured** |
 | 8 — Adapter expansion | Conformance contract and exact Raspberry Pi Pico/RP2040 adapter | PlatformIO build and physical validation **not run** |
-| 9 — Hardening | Advisor, session import/export, simulator scenarios, host resilience/UI-state tests, docs | Host tests run; soak and physical overhead measurements still pending |
+| 9 — Hardening | Advisor, bounded session import/export, simulator scenarios, stress/soak scripts, CI workflow, security/contribution docs | Host suites and short stress run checked; longer soak and physical overhead measurements pending |
 
 The root React/Vite dashboard and `apps/dashboard/` gateway-connected preview coexist for now. The React app still needs its live API/WebSocket client connected to the gateway contract; the static preview is the current live gateway surface.
 
@@ -114,9 +114,15 @@ Build output and exact toolchain versions must be recorded before changing a sup
 ```bash
 python -m unittest discover -s tests -v
 python -m compileall -q src tests
+npm test
+npm run build
 npm test --prefix apps/dashboard
+python scripts/stress_gateway.py --count 40
+python scripts/soak_gateway.py --duration-seconds 60
 python -m json.tool src/emsl/schemas/emsl-frame-v1.schema.json >/dev/null
 ```
+
+The stress script starts an in-process gateway and simulator. The soak script connects to a gateway already running at `127.0.0.1:8765` and runs for one minute by default. The C++ bounded-helper unit check runs as part of Python unittest discovery when a host C++ compiler is available.
 
 Rust checks, once Cargo is installed:
 
@@ -130,7 +136,7 @@ cargo test --manifest-path firmware/rust-bounded/Cargo.toml
 - Test each exact board over USB serial, including startup/reset/session IDs, reconnects, stale status, sequence gaps, supported/unsupported metrics, and dropped-frame behavior.
 - Measure baseline-versus-EMSL flash, static SRAM, heap, sampling CPU time, serial bandwidth, and realistic AVR stack/SRAM headroom. Current report is explicitly marked `NOT MEASURED`.
 - Run the optional Rust tests/build and document cross-language comparison results; Cargo was unavailable during implementation.
-- Run longer gateway soak/load tests and confirm SQLite recovery under process restart and disk errors.
+- Run a longer gateway soak/load test and confirm SQLite recovery under process restart and disk errors. Only the short stress run has been exercised in this environment.
 - Wire the root React/Vite dashboard to the gateway REST/WebSocket contract and remove duplicate static-preview behavior after parity is verified.
 - Complete a browser accessibility and screenshot review against the connected gateway and simulated/live states.
 - Add or validate JSON schema/runtime consistency, more parser fuzz cases, and exact platform support documentation from actual test evidence.

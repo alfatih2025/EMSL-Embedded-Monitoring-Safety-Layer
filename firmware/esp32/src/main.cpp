@@ -8,11 +8,8 @@
 #ifndef EMSL_FIRMWARE_VERSION
 #define EMSL_FIRMWARE_VERSION "0.1.0"
 #endif
-#ifndef EMSL_DEVICE_ID
-#define EMSL_DEVICE_ID "esp32-classic-01"
-#endif
 
-static char frame[EMSL_MAX_FRAME_BYTES + 1];
+static char frame[EMSL_MAX_FRAME_BYTES];
 static char session_id[24];
 static char device_id[24];
 static uint32_t sequence_number = 0;
@@ -28,7 +25,7 @@ static bool emit(size_t length) {
 static void send_hello() {
   const uint64_t mac = ESP.getEfuseMac();
   snprintf(device_id, sizeof(device_id), "esp32-%012llx", static_cast<unsigned long long>(mac));
-  snprintf(session_id, sizeof(session_id), "boot-%08lx", static_cast<unsigned long>(millis() ^ static_cast<uint32_t>(mac)));
+  snprintf(session_id, sizeof(session_id), "b%08lx", static_cast<unsigned long>(millis() ^ static_cast<uint32_t>(mac)));
   const int length = snprintf(frame, sizeof(frame),
     "{\"protocol_version\":\"1.0\",\"type\":\"hello\",\"device_id\":\"%s\",\"session_id\":\"%s\",\"sequence\":0,\"uptime_ms\":%lu,\"sampling_interval_ms\":%u,\"platform\":{\"vendor\":\"Espressif\",\"mcu\":\"%s\",\"board\":\"ESP32 DevKit V1\",\"architecture\":\"Xtensa\",\"framework\":\"Arduino-ESP32\",\"firmware_version\":\"%s\"},\"capabilities\":{\"memory\":{\"free_heap\":\"supported\",\"heap_min\":\"supported\",\"largest_block\":\"supported\"},\"cpu\":{\"frequency\":\"supported\",\"cores\":\"supported\",\"utilization\":\"unsupported\"}},\"simulated\":false}",
     device_id, session_id, static_cast<unsigned long>(millis()), EMSL_SAMPLE_INTERVAL_MS,

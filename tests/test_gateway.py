@@ -38,5 +38,17 @@ class GatewayTests(unittest.IsolatedAsyncioTestCase):
                     sid=telemetry["frame"]["session_id"]
                     exported=client.get(f"/api/sessions/{sid}/export?format=json");self.assertEqual(exported.status_code,200)
                     self.assertEqual(client.post("/api/simulator/stop").status_code,200)
+                    self.assertEqual(client.get("/api/devices").json()["devices"][0]["state"],"disconnected")
+
+    async def test_stale_monitor_marks_current_and_persists_event(self):
+        with tempfile.TemporaryDirectory() as td:
+            g=Gateway(Store(Path(td)/"stale.db"));g.diag=Diagnostics(stale_after_seconds=.01)
+            hello,sample=list(frames(count=1));await g.ingest(hello,"simulated");await g.ingest(sample,"simulated")
+            monitor=asyncio.create_task(g.stale_monitor());await asyncio.sleep(1.05);monitor.cancel()
+            try:await monitor
+            except asyncio.CancelledError:pass
+            self.assertEqual(g.current[hello["device_id"]]["connection_state"],"stale")
+            self.assertIn("stale",{e["type"] for e in g.store.events(hello["session_id"])})
+            g.store.close()
 
 if __name__=="__main__":unittest.main()

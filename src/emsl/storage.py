@@ -55,6 +55,7 @@ class Store:
     def import_session(self,data:dict)->str:
         if data.get("format")!="emsl-session" or data.get("format_version")!=EXPORT_VERSION: raise ValueError("unsupported EMSL session export version")
         s=data.get("session",{}); samples=data.get("samples",[])
+        if not isinstance(samples,list) or len(samples)>10000: raise ValueError("session export must contain at most 10000 samples")
         for frame in samples:
             clean={k:v for k,v in frame.items() if k!="received_at"}; validate_frame(clean)
             if frame.get("session_id")!=s.get("session_id"): raise ValueError("sample session_id does not match export session")

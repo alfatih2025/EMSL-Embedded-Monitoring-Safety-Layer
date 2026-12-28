@@ -14,7 +14,7 @@
 
 extern char __heap_start;
 extern char *__brkval;
-static char frame[EMSL_MAX_FRAME_BYTES + 1];
+static char frame[EMSL_MAX_FRAME_BYTES];
 static char session_id[20] = "uno-boot-1";
 static uint32_t sequence_number = 0;
 static uint32_t dropped_frames = 0;

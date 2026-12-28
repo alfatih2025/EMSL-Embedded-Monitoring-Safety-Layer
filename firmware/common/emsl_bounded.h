@@ -5,7 +5,7 @@
 // Shared host/firmware contract helper. Does not parse or trust JSON contents.
 static const size_t EMSL_MAX_FRAME_BYTES = 512;
 inline bool emsl_frame_length_valid(size_t bytes, size_t capacity) {
-  return bytes > 0 && bytes <= EMSL_MAX_FRAME_BYTES && bytes + 1 <= capacity;
+  return bytes > 0 && bytes + 1 <= EMSL_MAX_FRAME_BYTES && bytes + 1 <= capacity;
 }
 inline uint32_t emsl_sequence_gap(uint32_t previous, uint32_t current) {
   return current > previous && current - previous > 1 ? current - previous - 1 : 0;

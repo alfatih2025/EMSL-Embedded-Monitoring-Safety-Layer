@@ -10,7 +10,7 @@
 #define EMSL_FIRMWARE_VERSION "0.1.0"
 #endif
 
-static char frame[EMSL_MAX_FRAME_BYTES + 1];
+static char frame[EMSL_MAX_FRAME_BYTES];
 static char device_id[40] = "rp2040-pico-unknown";
 static char session_id[24];
 static uint32_t sequence_number=0, dropped_frames=0;

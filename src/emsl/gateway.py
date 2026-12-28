@@ -64,7 +64,7 @@ class Gateway:
                     self.diag.reset(did); detail={"previous_uptime_ms":previous["uptime_ms"],"uptime_ms":frame["uptime_ms"]}; self.store.add_event(frame["session_id"],did,"reset",detail); await self.publish({"event":"reset","device_id":did,**detail})
             self.store.add_sample(frame,now)
             self.stale_devices.discard(did)
-            normalized={**frame,"received_at":now,"source":"simulated" if frame.get("simulated") or source=="simulated" else source,"platform":hello.get("platform",{}) if hello else {},"capabilities":flatten_capabilities(hello.get("capabilities",{})) if hello else {}}
+            normalized={**frame,"received_at":now,"source":"simulated" if frame.get("simulated") or source=="simulated" else source,"connection_state":"connected","platform":hello.get("platform",{}) if hello else {},"capabilities":flatten_capabilities(hello.get("capabilities",{})) if hello else {}}
             related=self.store.events(frame["session_id"],limit=100)
             fs=self.diag.evaluate(normalized,received_at=now,events=[{**e,"type":e["type"]} for e in related]); self.findings[did]=fs
             self.current[did]=normalized; event={"event":event_type,"received_at":now,"source":normalized["source"],"frame":normalized,"diagnostics":fs}
@@ -114,8 +114,19 @@ class Gateway:
             except asyncio.CancelledError: pass
             self.sim_task=None
         for did,current in list(self.current.items()):
-            self.store.finish_session(current["session_id"]); await self.publish({"event":"transport_disconnected","device_id":did,"source":current.get("source")})
+            self.store.finish_session(current["session_id"]); self.current[did]={**current,"connection_state":"disconnected"}; await self.publish({"event":"transport_disconnected","device_id":did,"source":current.get("source")})
         self.source="offline"
+    async def stop_sim(self)->None:
+        if self.sim_task:
+            self.sim_task.cancel()
+            try: await self.sim_task
+            except asyncio.CancelledError: pass
+            self.sim_task=None
+        if self.source=="simulated":
+            for did,current in list(self.current.items()):
+                if current.get("source")=="simulated":
+                    self.store.finish_session(current["session_id"],"simulator_stopped");self.current[did]={**current,"connection_state":"disconnected"};await self.publish({"event":"transport_disconnected","device_id":did,"source":"simulated"})
+            self.source="offline"
     async def stale_monitor(self)->None:
         while True:
             await asyncio.sleep(1)
@@ -124,6 +135,8 @@ class Gateway:
                 age=now-frame.get("received_at",now)
                 if age>self.diag.stale_after_seconds and did not in self.stale_devices:
                     self.stale_devices.add(did)
+                    self.current[did]={**frame,"connection_state":"stale"}
+                    self.store.add_event(frame.get("session_id"),did,"stale",{"age_seconds":age,"gateway_receive_time":frame.get("received_at")})
                     fs=self.diag.evaluate(frame,received_at=frame.get("received_at"),events=self.store.events(frame.get("session_id"),limit=100)); self.findings[did]=fs
                     await self.publish({"event":"stale","device_id":did,"age_seconds":age,"findings":fs,"source":frame.get("source")})
     async def start_sim(self,scenario:str,interval_ms:int)->None:
@@ -179,10 +192,10 @@ def create_app(gateway:Gateway|None=None)->Starlette:
         if scenario not in {"healthy","leak","noisy","reconnect"} or not isinstance(interval,int) or not 250<=interval<=3600000: raise HTTPException(422,"invalid simulator scenario or interval")
         try: await g.start_sim(scenario,interval); return JSONResponse({"status":"running","scenario":scenario,"simulated":True})
         except RuntimeError as exc: raise HTTPException(409,str(exc))
-    async def sim_stop(request): await g.disconnect(); return JSONResponse({"status":"stopped"})
+    async def sim_stop(request): await g.stop_sim(); return JSONResponse({"status":"stopped"})
     async def devices(request):
         now=time.time()
-        return JSONResponse({"devices":[{"device_id":did,"source":f.get("source"),"platform":f.get("platform"),"capabilities":f.get("capabilities"),"last_received_at":f.get("received_at"),"age_seconds":max(0,now-f.get("received_at",now)),"state":"stale" if now-f.get("received_at",now)>g.diag.stale_after_seconds else "connected","simulated":f.get("simulated",False)} for did,f in g.current.items()]})
+        return JSONResponse({"devices":[{"device_id":did,"source":f.get("source"),"platform":f.get("platform"),"capabilities":f.get("capabilities"),"last_received_at":f.get("received_at"),"age_seconds":max(0,now-f.get("received_at",now)),"state":f.get("connection_state","stale"),"simulated":f.get("simulated",False)} for did,f in g.current.items()]})
     async def device_diagnostics(request):
         did=request.path_params["device_id"]; current=g.current.get(did)
         if current: g.findings[did]=g.diag.evaluate(current,received_at=current.get("received_at"),events=g.store.events(current.get("session_id"),limit=100))
@@ -205,7 +218,11 @@ def create_app(gateway:Gateway|None=None)->Starlette:
         safe_id=re.sub(r"[^A-Za-z0-9_.-]","_",sid)
         return PlainTextResponse(body,media_type="application/json" if fmt=="json" else "text/csv",headers={"Content-Disposition":f'attachment; filename="emsl-{safe_id}.{fmt}"'})
     async def import_session(request):
-        try: body=await request.json(); sid=g.store.import_session(body.get("data",{})); return JSONResponse({"session_id":sid,"status":"imported"})
+        try:
+            raw=await request.body()
+            if len(raw)>8*1024*1024: raise HTTPException(413,"session import exceeds 8 MiB limit")
+            body=json.loads(raw);sid=g.store.import_session(body.get("data",{}));return JSONResponse({"session_id":sid,"status":"imported"})
+        except HTTPException: raise
         except (KeyError,ValueError) as exc: raise HTTPException(400,str(exc))
         except Exception: raise HTTPException(400,"expected a session export JSON object")
     async def websocket(ws):
