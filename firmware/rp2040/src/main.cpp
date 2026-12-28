@@ -12,6 +12,7 @@
 static char frame[EMSL_MAX_FRAME_BYTES];
 static char device_id[40] = "rp2040-pico-unknown";
 static char session_id[24];
+static const uint32_t cpu_frequency_hz = 133000000UL;
 static uint32_t sequence_number=0, dropped_frames=0;
 static bool emit(int n) {
   if (n < 0 || static_cast<size_t>(n) >= sizeof(frame)) { ++dropped_frames; return false; }
@@ -28,7 +29,7 @@ static void send_hello() {
 static void send_sample() {
   const int n=snprintf(frame,sizeof(frame),
    "{\"protocol_version\":\"1.0\",\"type\":\"telemetry\",\"device_id\":\"%s\",\"session_id\":\"%s\",\"sequence\":%lu,\"uptime_ms\":%lu,\"timestamp_ms\":null,\"sampling_interval_ms\":%u,\"metrics\":{\"memory\":{\"sram_total_bytes\":270336},\"cpu\":{\"frequency_hz\":%lu,\"core_count\":2,\"utilization_percent\":null}},\"simulated\":false}",
-   device_id,session_id,static_cast<unsigned long>(++sequence_number),static_cast<unsigned long>(millis()),EMSL_SAMPLE_INTERVAL_MS,static_cast<unsigned long>(F_CPU));
+   device_id,session_id,static_cast<unsigned long>(++sequence_number),static_cast<unsigned long>(millis()),EMSL_SAMPLE_INTERVAL_MS,static_cast<unsigned long>(cpu_frequency_hz));
   emit(n);
 }
 void setup(){Serial.begin(115200);send_hello();}
